@@ -72,6 +72,7 @@ def render_home(conn, message: str = "", answer: str = "") -> str:
   <button>Correct account</button>
 </form>
 <form method="get" action="/export.csv"><button>Export CSV</button></form>
+<form method="get" action="/statement.pdf"><button>Statement PDF</button></form>
 <form method="post" action="/ask">
   <input type="text" name="q" placeholder="how much did we spend on drinks?">
   <button>Ask the ledger</button>
@@ -79,9 +80,9 @@ def render_home(conn, message: str = "", answer: str = "") -> str:
 
 
 class Handler(BaseHTTPRequestHandler):
-    def _send(self, code: int, body: str, ctype: str = "text/html; charset=utf-8",
+    def _send(self, code: int, body, ctype: str = "text/html; charset=utf-8",
               extra: dict | None = None):
-        data = body.encode()
+        data = body if isinstance(body, bytes) else body.encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
@@ -94,6 +95,14 @@ class Handler(BaseHTTPRequestHandler):
         conn = ledger.connect(DB)
         if self.path.startswith("/healthz"):
             return self._send(200, "ok", "text/plain")
+        if self.path.startswith("/statement.pdf"):
+            year = int(os.environ.get("BELEGBUCH_PERIOD_YEAR", "2026"))
+            try:
+                data = ledger.statement_pdf(conn, year)
+            except Exception as exc:  # reportlab missing: say so instead of a blank download
+                return self._send(503, f"PDF export unavailable: {type(exc).__name__}", "text/plain")
+            return self._send(200, data, "application/pdf",
+                              {"Content-Disposition": f"attachment; filename=belegbuch-{year}.pdf"})
         if self.path.startswith("/export.csv"):
             return self._send(200, ledger.export_csv(conn), "text/csv",
                               {"Content-Disposition": "attachment; filename=belegbuch.csv"})

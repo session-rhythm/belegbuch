@@ -149,3 +149,47 @@ def add_spend(conn: sqlite3.Connection, tokens: int, day: str | None = None) -> 
         "INSERT INTO spend (day, tokens) VALUES (?, ?)"
         " ON CONFLICT(day) DO UPDATE SET tokens = tokens + excluded.tokens", (day, tokens))
     conn.commit()
+
+
+def statement_pdf(conn: sqlite3.Connection, year: int) -> bytes:
+    """Year-end statement: totals by account plus the receipt list, as a PDF."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.units import mm
+    from reportlab.pdfgen import canvas as pdfcanvas
+
+    buf = io.BytesIO()
+    c = pdfcanvas.Canvas(buf, pagesize=A4)
+    width, height = A4
+    y = height - 25 * mm
+
+    def line(text: str, size: int = 10, gap: int = 6, bold: bool = False):
+        nonlocal y
+        if y < 30 * mm:
+            c.showPage()
+            y = height - 25 * mm
+        c.setFont("Helvetica-Bold" if bold else "Helvetica", size)
+        c.drawString(20 * mm, y, text)
+        y -= gap * mm
+
+    entries = [e for e in rows(conn) if (e.doc_date or "").startswith(str(year))]
+    line(f"Belegbuch - statement {year}", 16, 9, True)
+    line("Prepared from photographed receipts. A bookkeeping aid, not a tax filing.", 8, 8)
+    line(f"{len(entries)} receipts, total CHF {sum(e.total_cents for e in entries)/100:,.2f}", 11, 10, True)
+
+    totals: dict[str, int] = {}
+    for e in entries:
+        totals[e.account] = totals.get(e.account, 0) + e.total_cents
+    line("Totals by account", 12, 7, True)
+    for account, cents in sorted(totals.items(), key=lambda kv: -kv[1]):
+        line(f"{account}: CHF {cents/100:,.2f}", 10, 5)
+
+    y -= 4 * mm
+    line("Receipts", 12, 7, True)
+    for e in entries:
+        flag = "  [" + "; ".join(e.flags) + "]" if e.flags else ""
+        line(f"{e.doc_date}  {e.merchant[:26]:26}  {e.account[:26]:26} {e.total_cents/100:>9,.2f}{flag}", 7, 4)
+    y -= 4 * mm
+    line("Every receipt in this statement is synthetic sample data generated for the project demo.", 7, 4)
+    c.showPage()
+    c.save()
+    return buf.getvalue()
