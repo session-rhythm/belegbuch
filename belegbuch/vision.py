@@ -136,7 +136,18 @@ class TokenFactory:
             payload["response_format"] = {"type": "json_schema",
                                           "json_schema": {"name": "result", "strict": True,
                                                           "schema": schema}}
-        data = self._post("/chat/completions", payload)
+        try:
+            data = self._post("/chat/completions", payload)
+        except ProviderError as exc:
+            # A model that does not accept schema-constrained output still answers in JSON
+            # when asked; retry once without response_format rather than losing the receipt.
+            if schema is None or "400" not in str(exc):
+                raise
+            payload.pop("response_format", None)
+            payload["messages"] = ([{"role": "system", "content":
+                                     "Answer with one JSON object and nothing else."}]
+                                   + messages)
+            data = self._post("/chat/completions", payload)
         self._charge(data.get("usage", {}))
         return data["choices"][0]["message"]["content"], data.get("usage", {})
 
@@ -151,4 +162,14 @@ class TokenFactory:
             ],
         }]
         content, _usage = self.chat(messages, self.vision_model(), EXTRACTION_SCHEMA)
-        return json.loads(content)
+        return json.loads(_extract_json(content))
+
+
+def _extract_json(text: str) -> str:
+    """Tolerate a model that wraps its JSON in prose or a code fence."""
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.split("```")[1] if "```" in text[3:] else text.strip("`")
+        text = text.lstrip("json").strip()
+    start, end = text.find("{"), text.rfind("}")
+    return text[start:end + 1] if start != -1 and end > start else text
