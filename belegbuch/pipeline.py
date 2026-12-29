@@ -28,7 +28,8 @@ def fixture_extraction(slug: str) -> dict:
                 "vat_cents": r.vat,
                 "total_cents": r.total,
                 "payment_method": r.payment,
-                "confidence": {"merchant": 1.0, "date": 1.0, "total_cents": 1.0},
+                "confidence": {"merchant": 1.0, "date": 1.0, "total_cents": 1.0,
+                               "vat_cents": 1.0, "items": 1.0},
             }
     raise KeyError(slug)
 

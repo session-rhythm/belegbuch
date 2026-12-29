@@ -40,11 +40,13 @@ EXTRACTION_SCHEMA = {
         "confidence": {
             "type": "object",
             "additionalProperties": False,
-            "required": ["merchant", "date", "total_cents"],
+            "required": ["merchant", "date", "total_cents", "vat_cents", "items"],
             "properties": {
                 "merchant": {"type": "number"},
                 "date": {"type": "number"},
                 "total_cents": {"type": "number"},
+                "vat_cents": {"type": "number"},
+                "items": {"type": "number"},
             },
         },
     },
@@ -53,7 +55,7 @@ EXTRACTION_SCHEMA = {
 PROMPT = (
     "You read photographed receipts for a Swiss bookkeeping tool. Return only the JSON object.\n"
     "Rules: amounts in cents as integers, CHF unless the receipt clearly says otherwise. "
-    "If a field is unreadable use an empty string or 0 and lower its confidence. "
+    "If a field is unreadable use an empty string or 0 and lower that field's confidence. "
     "Do not invent line items that are not printed. The subtotal is the amount before VAT, "
     "the total is what was paid."
 )

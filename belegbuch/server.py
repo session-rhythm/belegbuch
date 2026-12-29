@@ -7,6 +7,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import ask as ask_mod
+from .classify import ACCOUNTS
 from . import ledger, pipeline
 from .vision import TokenFactory
 
@@ -26,6 +27,7 @@ th{{background:#eceae5;font-size:12px;text-transform:uppercase;letter-spacing:.0
 form{{margin:12px 0}} input[type=text]{{padding:7px;width:340px;border:1px solid #ccc;border-radius:4px}}
 button{{padding:8px 14px;border:0;border-radius:4px;background:#111;color:#fff;cursor:pointer}}
 .total{{font-variant-numeric:tabular-nums}}
+form.inline{{margin:0}} select{{padding:4px 6px;border:1px solid #ccc;border-radius:4px;max-width:260px}}
 .banner{{background:#fff3cd;border:1px solid #e5cf8a;padding:10px 12px;border-radius:4px;margin:10px 0}}
 </style>
 <header><h1>Belegbuch</h1><p>Receipts to books for Swiss clubs and sole traders &middot; {mode}</p></header>
@@ -46,10 +48,28 @@ def render_home(conn, message: str = "", answer: str = "") -> str:
                   'extraction comes from the synthetic catalogue, not from a model call.</div>')
     if message:
         banner += f'<div class="banner">{html.escape(message)}</div>'
+    def picker(e) -> str:
+        options = "".join(
+            f"<option value='{html.escape(a)}'"
+            f"{' selected' if a == e.account else ''}>{html.escape(a)}</option>"
+            for a in ACCOUNTS)
+        return (f"<form method='post' action='/correct' class='inline'>"
+                f"<input type='hidden' name='entry_id' value='{e.id}'>"
+                f"<select name='account' onchange='this.form.submit()'>{options}</select></form>")
+
+    def confidence(e) -> str:
+        vals = [v for v in (e.confidence or {}).values() if isinstance(v, (int, float))]
+        if not vals:
+            return "n/a"
+        low = min(vals)
+        text = f"{low*100:.0f}%"
+        return f"<span class='{'flag' if low < 0.8 else 'ok'}'>{text}</span>"
+
     rows_html = "".join(
         f"<tr><td>{e.id}</td><td>{html.escape(e.merchant)}</td><td>{e.doc_date}</td>"
-        f"<td class='total'>{e.total}</td><td>{html.escape(e.account)}"
+        f"<td class='total'>{e.total}</td><td>{picker(e)}"
         f"<div class='muted'>{html.escape(e.reason)}</div></td>"
+        f"<td>{confidence(e)}</td>"
         f"<td class='{'flag' if e.flags else 'ok'}'>{html.escape('; '.join(e.flags)) or 'clean'}</td>"
         f"<td>{e.status}</td></tr>" for e in entries)
     totals = "".join(f"<tr><td>{html.escape(a)}</td><td>{n}</td>"
@@ -61,16 +81,11 @@ def render_home(conn, message: str = "", answer: str = "") -> str:
 {banner}
 <form method="post" action="/process"><button>Process the bundled synthetic receipts</button></form>
 {ans}
-<table><tr><th>#</th><th>Merchant</th><th>Date</th><th>CHF</th><th>Account and reason</th><th>Checks</th><th>Status</th></tr>
-{rows_html or '<tr><td colspan=7 class=muted>No receipts yet.</td></tr>'}</table>
+<table><tr><th>#</th><th>Merchant</th><th>Date</th><th>CHF</th><th>Account and reason</th><th>Confidence</th><th>Checks</th><th>Status</th></tr>
+{rows_html or '<tr><td colspan=8 class=muted>No receipts yet.</td></tr>'}</table>
 <h3>Totals by account</h3>
 <table><tr><th>Account</th><th>Receipts</th><th>CHF</th></tr>{totals}
 <tr><th>Total</th><th>{len(entries)}</th><th class="total">{grand:,.2f}</th></tr></table>
-<form method="post" action="/correct">
-  <input type="text" name="entry_id" placeholder="entry #">
-  <input type="text" name="account" placeholder="account">
-  <button>Correct account</button>
-</form>
 <form method="get" action="/export.csv"><button>Export CSV</button></form>
 <form method="get" action="/statement.pdf"><button>Statement PDF</button></form>
 <form method="post" action="/ask">
