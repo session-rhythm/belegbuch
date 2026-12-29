@@ -14,7 +14,7 @@ from .vision import TokenFactory
 DB = os.environ.get("BELEGBUCH_DB", "ledger.sqlite3")
 CLIENT = TokenFactory()
 
-PAGE = """<!doctype html><meta charset="utf-8"><title>Belegbuch</title>
+PAGE = """<!doctype html><meta charset="utf-8">{head}<title>Belegbuch</title>
 <style>
 body{{font:15px/1.45 system-ui,sans-serif;margin:0;color:#1b1b1b;background:#f6f5f2}}
 header{{padding:18px 24px;background:#111;color:#fff}}
@@ -40,7 +40,7 @@ def _mode_note() -> str:
     return "offline fixtures, no Nebius key set"
 
 
-def render_home(conn, message: str = "", answer: str = "") -> str:
+def render_home(conn, message: str = "", answer: str = "", remaining: int = 0) -> str:
     entries = ledger.rows(conn)
     banner = ""
     if not CLIENT.available:
@@ -77,9 +77,13 @@ def render_home(conn, message: str = "", answer: str = "") -> str:
                      for a, n, t in ledger.totals_by_account(conn))
     grand = sum(e.total_cents for e in entries) / 100
     ans = f"<div class='banner'>{html.escape(answer)}</div>" if answer else ""
-    return PAGE.format(mode=_mode_note(), body=f"""
+    refresh = ('<script>setTimeout(function(){var f=document.getElementById("process-form");'
+               'if(f)f.submit();},700);</script>' if remaining else "")
+    total = len(ledger.rows(conn))
+    button_label = ("Read the next receipt" if 0 < total < 12 else "Process the bundled synthetic receipts")
+    return PAGE.format(head=refresh, button_label=button_label, mode=_mode_note(), body=f"""
 {banner}
-<form method="post" action="/process"><button>Process the bundled synthetic receipts</button></form>
+<form method="post" action="/process" id="process-form"><button>{button_label}</button></form>
 {ans}
 <table><tr><th>#</th><th>Merchant</th><th>Date</th><th>CHF</th><th>Account and reason</th><th>Confidence</th><th>Checks</th><th>Status</th></tr>
 {rows_html or '<tr><td colspan=8 class=muted>No receipts yet.</td></tr>'}</table>
@@ -128,8 +132,14 @@ class Handler(BaseHTTPRequestHandler):
         form = urllib.parse.parse_qs(self.rfile.read(length).decode())
         conn = ledger.connect(DB)
         if self.path.startswith("/process"):
-            result = pipeline.process_files(conn, CLIENT, pipeline.bundled_paths())
-            return self._send(200, render_home(conn, result.message))
+            added, remaining = pipeline.process_one(conn, CLIENT, pipeline.bundled_paths())
+            if remaining:
+                note = f"{'read' if added else 'skipped'} one receipt, {remaining} left"
+            elif added:
+                note = "read the last receipt"
+            else:
+                note = "all bundled receipts are in the ledger"
+            return self._send(200, render_home(conn, note, remaining=remaining))
         if self.path.startswith("/correct"):
             entry_id = int(form.get("entry_id", ["0"])[0] or 0)
             account = form.get("account", [""])[0].strip()

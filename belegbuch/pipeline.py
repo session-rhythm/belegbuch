@@ -81,6 +81,20 @@ def process_files(conn, client, paths: list[str]) -> ProcessResult:
     return ProcessResult(added, skipped, used_model, f"{added} added, {skipped} skipped, source: {mode}")
 
 
+def process_one(conn, client, paths: list[str]) -> tuple[bool, int]:
+    """Process the first bundled receipt that is not in the ledger yet.
+
+    One receipt per request keeps every HTTP call short, which matters on a free host and while a
+    vision model is reading an image. Returns (added, remaining).
+    """
+    stored = {r[0] for r in conn.execute("SELECT doc_hash FROM entries")}
+    pending = [p for p in sorted(paths) if ledger.content_hash(p) not in stored]
+    if not pending:
+        return False, 0
+    result = process_files(conn, client, [pending[0]])
+    return result.added > 0, len(pending) - 1
+
+
 def bundled_paths() -> list[str]:
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     return glob.glob(os.path.join(here, "data", "synthetic", "*.png"))
