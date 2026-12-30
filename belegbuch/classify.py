@@ -67,10 +67,18 @@ def arithmetic_flags(parsed: dict, period_year: int) -> list[str]:
     return flags
 
 
+def _norm_merchant(name: str | None) -> str:
+    """Merchant names come off photographs, so compare them loosely: case, punctuation and spacing
+    differ between two photos of the same slip while the slip is the same slip."""
+    text = (name or "").lower()
+    keep = [c for c in text if c.isalnum() or c.isspace()]
+    return " ".join("".join(keep).split())
+
+
 def duplicate_flags(parsed: dict, existing: list[dict]) -> list[str]:
-    key = (parsed.get("merchant"), parsed.get("date"), parsed.get("total_cents"))
+    key = (_norm_merchant(parsed.get("merchant")), parsed.get("date"), parsed.get("total_cents"))
     hits = [e for e in existing
-            if (e.get("merchant"), e.get("doc_date"), e.get("total_cents")) == key]
+            if (_norm_merchant(e.get("merchant")), e.get("doc_date"), e.get("total_cents")) == key]
     if hits:
         return [f"possible duplicate of entry #{hits[0].get('id')}"]
     return []

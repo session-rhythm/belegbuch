@@ -14,6 +14,8 @@ import urllib.request
 
 BASE_URL = os.environ.get("NEBIUS_BASE_URL", "https://api.tokenfactory.nebius.com/v1")
 DEFAULT_VISION_MODEL = os.environ.get("BELEGBUCH_VISION_MODEL", "")
+DEFAULT_TEXT_MODEL = os.environ.get("BELEGBUCH_TEXT_MODEL", "")
+TEXT_MODEL_PREFERENCES = ("deepseek", "gpt-oss", "qwen", "glm")
 
 EXTRACTION_SCHEMA = {
     "type": "object",
@@ -122,6 +124,27 @@ class TokenFactory:
             raise ProviderError("no Nemotron vision model listed on this endpoint")
         self._vision_model = sorted(candidates)[0]
         return self._vision_model
+
+    def text_model(self) -> str:
+        """A chat model for classification and ledger questions.
+
+        Resolved from the same endpoint as the vision model, so a rename cannot silently break the
+        second pass. BELEGBUCH_TEXT_MODEL pins it when a specific model is wanted.
+        """
+        if DEFAULT_TEXT_MODEL:
+            return DEFAULT_TEXT_MODEL
+        if getattr(self, "_text_model", None):
+            return self._text_model
+        available = self.models()
+        for needle in TEXT_MODEL_PREFERENCES:
+            for model in sorted(available):
+                if needle in model.lower():
+                    self._text_model = model
+                    return model
+        if not available:
+            raise ProviderError("no models listed on this endpoint")
+        self._text_model = sorted(available)[0]
+        return self._text_model
 
     def _charge(self, usage: dict) -> None:
         self.tokens_used += int(usage.get("total_tokens", 0) or 0)

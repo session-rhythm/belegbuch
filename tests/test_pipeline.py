@@ -69,6 +69,12 @@ class ClassifyTests(unittest.TestCase):
              "date": "2026-01-05", "vat_cents": 10, "payment_method": "card"}, 2026)
         self.assertTrue(any("does not add up" in f for f in flags))
 
+    def test_duplicate_matching_ignores_case_and_punctuation(self):
+        parsed = {"merchant": "METZGEREI  brunner.", "date": "2026-03-14", "total_cents": 11940}
+        existing = [{"id": 1, "merchant": "Metzgerei Brunner", "doc_date": "2026-03-14",
+                     "total_cents": 11940}]
+        self.assertTrue(classify.duplicate_flags(parsed, existing))
+
     def test_previous_year_is_flagged(self):
         flags = classify.arithmetic_flags(
             {"items": [], "total_cents": 100, "date": "2025-12-31",

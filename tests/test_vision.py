@@ -52,6 +52,10 @@ class ExtractionTests(unittest.TestCase):
         self.assertTrue(sent[1]["image_url"]["url"].startswith("data:image/png;base64,"))
         self.assertEqual(client.payloads[0]["model"], "nvidia/Nemotron-3.5-Super-VL")
 
+    def test_text_model_is_resolved_and_can_be_pinned(self):
+        client = FakeTransport([])
+        self.assertEqual(client.text_model(), "deepseek-ai/DeepSeek-V4.1")
+
     def test_extraction_schema_demands_a_confidence_for_every_field(self):
         from belegbuch.vision import EXTRACTION_SCHEMA
         confidence = EXTRACTION_SCHEMA["properties"]["confidence"]
