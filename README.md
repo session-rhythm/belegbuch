@@ -33,6 +33,15 @@ Every receipt read is a runtime call to the **Nebius Token Factory** inference A
 No router, no third-party inference provider. The app itself is plain Python and can run anywhere;
 the models are the only external service.
 
+## How the demo runs
+
+The public demo processes a fixed set of twelve synthetic receipts. Each press reads exactly one
+receipt and the page re-submits itself until the queue is empty, so a slow model call never leaves a
+request hanging. Every row shows the account as a picker: changing it confirms the row, one
+interaction. The confidence column shows the weakest per-field confidence the model returned.
+
+The demo video's narration is synthetic speech, not a recording of a person.
+
 ## Run it
 
 ```bash
@@ -80,7 +89,7 @@ belegbuch/classify.py   account assignment, reasons, treasurer checks
 belegbuch/ledger.py     SQLite storage, totals, CSV export, token spend per day
 belegbuch/pipeline.py   files to ledger rows
 belegbuch/ask.py        questions answered from stored rows only
-belegbuch/server.py     stdlib web UI
+belegbuch/server.py     stdlib web UI, one receipt per request
 belegbuch/synthetic.py  synthetic receipt generator
 tests/                  9 tests, no network
 ```
