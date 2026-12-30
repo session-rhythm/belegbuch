@@ -33,6 +33,11 @@ Every receipt read is a runtime call to the **Nebius Token Factory** inference A
 No router, no third-party inference provider. The app itself is plain Python and can run anywhere;
 the models are the only external service.
 
+## The public demo
+
+https://belegbuch.onrender.com runs on a free Render instance, so the first visit after a quiet spell
+shows a boot screen for around half a minute while the service wakes. After that it is immediate.
+
 ## How the demo runs
 
 The public demo processes a fixed set of twelve synthetic receipts. Each press reads exactly one
