@@ -31,6 +31,34 @@ def reply(content, tokens=100):
     return {"choices": [{"message": {"content": content}}], "usage": {"total_tokens": tokens}}
 
 
+class ExtractionTests(unittest.TestCase):
+    def test_extract_receipt_sends_the_image_and_parses_the_reply(self):
+        payload = {
+            "merchant": "Metzgerei Brunner", "date": "2026-03-14", "currency": "CHF",
+            "items": [{"label": "Brot", "amount_cents": 890}],
+            "subtotal_cents": 11940, "vat_cents": 895, "total_cents": 11940,
+            "payment_method": "card",
+            "confidence": {"merchant": 0.97, "date": 0.9, "total_cents": 0.99,
+                           "vat_cents": 0.8, "items": 0.85},
+        }
+        import json as _json
+        client = FakeTransport([reply(_json.dumps(payload))])
+        image = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                             "data", "synthetic", "synthetic-01-metzgerei.png")
+        parsed = client.extract_receipt(image)
+        self.assertEqual(parsed["merchant"], "Metzgerei Brunner")
+        sent = client.payloads[0]["messages"][0]["content"]
+        self.assertTrue(any(part.get("type") == "image_url" for part in sent))
+        self.assertTrue(sent[1]["image_url"]["url"].startswith("data:image/png;base64,"))
+        self.assertEqual(client.payloads[0]["model"], "nvidia/Nemotron-3.5-Super-VL")
+
+    def test_extraction_schema_demands_a_confidence_for_every_field(self):
+        from belegbuch.vision import EXTRACTION_SCHEMA
+        confidence = EXTRACTION_SCHEMA["properties"]["confidence"]
+        self.assertEqual(set(confidence["required"]),
+                         {"merchant", "date", "total_cents", "vat_cents", "items"})
+
+
 class ClientTests(unittest.TestCase):
     def test_vision_model_is_resolved_from_the_models_endpoint(self):
         client = FakeTransport([])
