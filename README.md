@@ -54,8 +54,8 @@ export NEBIUS_API_KEY=...        # from https://tokenfactory.nebius.com/
 python -m belegbuch              # http://localhost:8000
 ```
 
-No dependencies beyond the Python standard library and Pillow for the receipt generator. There is
-no build step and no node.
+Dependencies: Pillow for the synthetic receipt generator, reportlab for the statement PDF. The web
+app itself is the Python standard library. There is no build step and no node.
 
 Without a key the app starts in **offline mode**: it uses extractions from the synthetic receipt
 catalogue and says so in a banner. That mode exists so the tests and the demo can run without
@@ -107,7 +107,9 @@ belegbuch/pipeline.py   files to ledger rows
 belegbuch/ask.py        questions answered from stored rows only
 belegbuch/server.py     stdlib web UI, one receipt per request
 belegbuch/synthetic.py  synthetic receipt generator
-tests/                  9 tests, no network
+tools/fake_endpoint.py  stand-in endpoint for exercising the live path without credits
+tools/build_demo.py     demo video assembly from frames and narration
+tests/                  19 tests, no network
 ```
 
 ## What it is not
